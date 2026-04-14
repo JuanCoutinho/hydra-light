@@ -7,7 +7,6 @@ export interface HydraDownload {
   sizeInBytes: number;
 }
 
-// Lista oficial e real das fontes do Hydra
 const SOURCES = ["fitgirl", "dodi", "gog", "onlinefix", "tinyrepacks", "kaoskrew", "xatab"];
 
 const parseFileSize = (sizeStr: string): number => {
@@ -25,28 +24,38 @@ const parseFileSize = (sizeStr: string): number => {
 export const fetchHydraGames = async (): Promise<HydraDownload[]> => {
   const allGames: HydraDownload[] = [];
   
-  // No desenvolvimento local ou Vercel, o endpoint será /api/hydra?source=...
   const fetchPromises = SOURCES.map(async (source) => {
-    try {
-      const response = await fetch(`/api/hydra?source=${source}`);
-      if (!response.ok) return;
-      const data = await response.json();
-      
-      if (data && data.downloads) {
-        data.downloads.forEach((d: any) => {
-          allGames.push({
-            ...d,
-            sourceName: data.name || source.toUpperCase(),
-            sizeInBytes: parseFileSize(d.fileSize)
+    // Ordem: 
+    // 1. Nossa API no Vercel (evita CORS)
+    // 2. Proxy CORS público (plano de emergência)
+    const endpoints = [
+      `/api/hydra?source=${source}`,
+      `https://api.allorigins.win/raw?url=${encodeURIComponent(`https://hydra-links.pages.dev/sources/${source}.json`)}`
+    ];
+
+    for (const url of endpoints) {
+      try {
+        const response = await fetch(url);
+        if (!response.ok) continue;
+
+        const data = await response.json();
+        if (data && data.downloads) {
+          data.downloads.forEach((d: any) => {
+            allGames.push({
+              ...d,
+              sourceName: data.name || source.toUpperCase(),
+              sizeInBytes: parseFileSize(d.fileSize)
+            });
           });
-        });
+          return;
+        }
+      } catch (e) {
+        console.warn(`Falha no endpoint ${url}`);
       }
-    } catch (e) {
-      console.error(`Erro ao carregar fonte ${source}:`, e);
     }
+    console.error(`Fonte ${source} falhou em todos os métodos.`);
   });
 
   await Promise.all(fetchPromises);
-  // Sort por tamanho por padrão para mostrar os masterpieces leves primeiro
   return allGames.sort((a, b) => a.sizeInBytes - b.sizeInBytes);
 };

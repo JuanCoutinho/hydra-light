@@ -1,5 +1,4 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import axios from 'axios';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const { source } = req.query;
@@ -8,19 +7,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(400).json({ error: 'Source is required' });
   }
 
-  const url = `https://hydralinks.cloud/sources/${source}.json`;
+  // Lista de mirrors para o backend tentar
+  const urls = [
+    `https://hydra-links.pages.dev/sources/${source}.json`,
+    `https://raw.githubusercontent.com/hydralauncher/h-sources/master/sources/${source}.json`
+  ];
 
-  try {
-    const response = await axios.get(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+  for (const url of urls) {
+    try {
+      const response = await fetch(url, {
+        headers: { 'User-Agent': 'Hydra-Light-App' }
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        res.setHeader('Cache-Control', 's-maxage=3600, stale-while-revalidate');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        res.setHeader('Content-Type', 'application/json');
+        return res.status(200).json(data);
       }
-    });
-    
-    // Cache de 1 hora para não sobrecarregar a fonte
-    res.setHeader('Cache-Control', 's-maxage=3600, stale-while-revalidate');
-    return res.status(200).json(response.data);
-  } catch (error) {
-    return res.status(500).json({ error: 'Failed to fetch hydra source' });
+    } catch (e) {
+      continue;
+    }
   }
+
+  return res.status(404).json({ error: 'Não foi possível buscar os dados de nenhuma fonte.' });
 }

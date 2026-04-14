@@ -12,7 +12,7 @@ const App = () => {
   const [games, setGames] = useState<HydraDownload[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [maxSizeGB, setMaxSizeGB] = useState<number>(2); // Default 2GB
+  const [maxSizeGB, setMaxSizeGB] = useState<number>(10); // Default 10GB para mais visibilidade
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
   useEffect(() => {
@@ -26,7 +26,8 @@ const App = () => {
     const maxBytes = maxSizeGB * 1024 * 1024 * 1024;
     return games.filter(game => {
       const matchesSearch = game.title.toLowerCase().includes(searchTerm.toLowerCase());
-      const matchesSize = game.sizeInBytes > 0 && game.sizeInBytes <= maxBytes;
+      // Se o tamanho for 0 (erro de parse), mostrar apenas se o usuário buscar especificamente
+      const matchesSize = game.sizeInBytes > 0 ? game.sizeInBytes <= maxBytes : true;
       return matchesSearch && matchesSize;
     }).sort((a, b) => a.sizeInBytes - b.sizeInBytes);
   }, [games, searchTerm, maxSizeGB]);
@@ -168,12 +169,27 @@ const App = () => {
           {filteredGames.length === 0 && (
             <div className="text-center py-20 bg-hydra-card rounded-3xl border border-hydra-border border-dashed">
               <p className="text-gray-400 text-lg">Nenhum jogo encontrado com esses filtros.</p>
-              <button 
-                onClick={() => {setSearchTerm(''); setMaxSizeGB(10);}}
-                className="mt-4 text-hydra-accent hover:underline"
-              >
-                Limpar filtros
-              </button>
+              <div className="flex justify-center gap-4 mt-4">
+                <button 
+                  onClick={() => {setSearchTerm(''); setMaxSizeGB(20);}}
+                  className="text-hydra-accent hover:underline font-medium"
+                >
+                  Limpar filtros
+                </button>
+                <button 
+                  onClick={() => {
+                    setLoading(true);
+                    fetchHydraGames().then(data => {
+                      setGames(data);
+                      setLoading(false);
+                    });
+                  }}
+                  className="flex items-center gap-2 bg-hydra-border hover:bg-hydra-border/80 px-4 py-2 rounded-xl transition-all"
+                >
+                  <Zap size={16} className="text-hydra-accent" />
+                  Sincronizar Fontes
+                </button>
+              </div>
             </div>
           )}
         </>
