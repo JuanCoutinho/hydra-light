@@ -7,7 +7,7 @@ const server = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   
   if (req.url.startsWith('/hydra/')) {
-    const targetUrl = 'https://hydra-links.pages.dev/sources' + req.url.replace('/hydra', '');
+    const targetUrl = 'https://hydralinks.cloud/sources' + req.url.replace('/hydra', '');
     https.get(targetUrl, { headers: { 'User-Agent': 'Mozilla/5.0' } }, (proxyRes) => {
       res.writeHead(proxyRes.statusCode, proxyRes.headers);
       proxyRes.pipe(res);

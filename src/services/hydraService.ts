@@ -7,7 +7,20 @@ export interface HydraDownload {
   sizeInBytes: number;
 }
 
-const SOURCES = ["fitgirl", "dodi", "gog", "onlinefix", "tinyrepacks", "kaoskrew", "xatab"];
+// Fontes com CORS aberto — acessadas diretamente pelo browser (sem proxy)
+const DIRECT_SOURCES = [
+  {
+    name: "FreeTP",
+    url: "https://raw.githubusercontent.com/BadKiko/freetp-hydra-link/refs/heads/main/games.json",
+  },
+  {
+    name: "Rutor",
+    url: "https://wkeynhk.online/rutor.json",
+  },
+];
+
+/** Detecta se um título contém caracteres Cirílicos (russo/ucraniano/etc.) */
+const hasCyrillic = (text: string): boolean => /[\u0400-\u04FF]/.test(text);
 
 const parseFileSize = (sizeStr: string): number => {
   if (!sizeStr) return 0;
@@ -16,46 +29,53 @@ const parseFileSize = (sizeStr: string): number => {
   const value = parseFloat(match[1]);
   const unit = match[2].toUpperCase();
   const units: Record<string, number> = {
-    'B': 1, 'KB': 1024, 'MB': 1024 * 1024, 'GB': 1024 * 1024 * 1024, 'TB': 1024 * 1024 * 1024 * 1024
+    B: 1,
+    KB: 1024,
+    MB: 1024 * 1024,
+    GB: 1024 * 1024 * 1024,
+    TB: 1024 * 1024 * 1024 * 1024,
   };
   return value * (units[unit] || 1);
 };
 
+const processSourceData = (
+  data: any,
+  fallbackName: string,
+  allGames: HydraDownload[]
+) => {
+  if (data && data.downloads) {
+    const sourceName = data.name || fallbackName;
+    data.downloads.forEach((d: any) => {
+      // Filtra jogos com títulos em russo/cirílico
+      if (hasCyrillic(d.title)) return;
+
+      allGames.push({
+        ...d,
+        sourceName,
+        sizeInBytes: parseFileSize(d.fileSize),
+      });
+    });
+    return true;
+  }
+  return false;
+};
+
 export const fetchHydraGames = async (): Promise<HydraDownload[]> => {
   const allGames: HydraDownload[] = [];
-  
-  const fetchPromises = SOURCES.map(async (source) => {
-    // Ordem: 
-    // 1. Nossa API no Vercel (evita CORS)
-    // 2. Proxy CORS público (plano de emergência)
-    const endpoints = [
-      `/api/hydra?source=${source}`,
-      `https://api.allorigins.win/raw?url=${encodeURIComponent(`https://hydra-links.pages.dev/sources/${source}.json`)}`
-    ];
 
-    for (const url of endpoints) {
-      try {
-        const response = await fetch(url);
-        if (!response.ok) continue;
-
-        const data = await response.json();
-        if (data && data.downloads) {
-          data.downloads.forEach((d: any) => {
-            allGames.push({
-              ...d,
-              sourceName: data.name || source.toUpperCase(),
-              sizeInBytes: parseFileSize(d.fileSize)
-            });
-          });
-          return;
-        }
-      } catch (e) {
-        console.warn(`Falha no endpoint ${url}`);
+  const directPromises = DIRECT_SOURCES.map(async ({ name, url }) => {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      if (!processSourceData(data, name, allGames)) {
+        console.error(`Fonte ${name}: formato inesperado.`);
       }
+    } catch (e) {
+      console.error(`Falha ao carregar fonte ${name}:`, e);
     }
-    console.error(`Fonte ${source} falhou em todos os métodos.`);
   });
 
-  await Promise.all(fetchPromises);
+  await Promise.all(directPromises);
   return allGames.sort((a, b) => a.sizeInBytes - b.sizeInBytes);
 };

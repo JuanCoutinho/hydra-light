@@ -9,8 +9,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   // Lista de mirrors para o backend tentar
   const urls = [
+    `https://hydralinks.cloud/sources/${source}.json`,
     `https://hydra-links.pages.dev/sources/${source}.json`,
-    `https://raw.githubusercontent.com/hydralauncher/h-sources/master/sources/${source}.json`
+    `https://raw.githubusercontent.com/hydralauncher/hydra-sources/main/sources/${source}.json`
   ];
 
   for (const url of urls) {

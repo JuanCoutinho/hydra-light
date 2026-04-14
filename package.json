@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "proxy": "node scripts/dev-proxy.mjs",
+    "dev:full": "node scripts/dev-proxy.mjs & vite",
     "build": "vite build",
     "preview": "vite preview"
   },
