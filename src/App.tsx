@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
-import { Search, Download, Zap, ShieldCheck, Database, LayoutGrid, List, HardDrive } from 'lucide-react';
+import { Search, Download, Zap, ShieldCheck, Database, LayoutGrid, List, HardDrive, ArrowDownUp } from 'lucide-react';
 import { fetchHydraGames, type HydraDownload } from './services/hydraService';
 import { getGameCover } from './services/coverService';
 import { clsx, type ClassValue } from 'clsx';
@@ -156,6 +156,7 @@ const App = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [maxSizeGB, setMaxSizeGB] = useState<number>(100);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [sortBy, setSortBy] = useState<'size' | 'date'>('date');
 
   useEffect(() => {
     fetchHydraGames().then((data) => {
@@ -172,8 +173,17 @@ const App = () => {
         const matchesSize = game.sizeInBytes > 0 ? game.sizeInBytes <= maxBytes : true;
         return matchesSearch && matchesSize;
       })
-      .sort((a, b) => a.sizeInBytes - b.sizeInBytes);
-  }, [games, searchTerm, maxSizeGB]);
+      .sort((a, b) => {
+        if (sortBy === 'size') return a.sizeInBytes - b.sizeInBytes;
+        // por data de upload mais recente (string dd-mm-yyyy, hh:mm)
+        return b.uploadDate?.localeCompare(a.uploadDate ?? '') ?? 0;
+      });
+  }, [games, searchTerm, maxSizeGB, sortBy]);
+
+  // Sobe pro topo toda vez que o filtro mudar
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [maxSizeGB, searchTerm]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
@@ -259,10 +269,24 @@ const App = () => {
       ) : (
         <>
           <div className="flex items-center justify-between mb-6">
-            <h2 className="text-xl font-semibold flex items-center gap-2">
-              <Database className="text-hydra-accent" size={20} />
-              {filteredGames.length} Jogos Encontrados
-            </h2>
+            <div className="flex items-center gap-3">
+              <h2 className="text-xl font-semibold flex items-center gap-2">
+                <Database className="text-hydra-accent" size={20} />
+                <span key={filteredGames.length} className="tabular-nums">
+                  {filteredGames.length}
+                </span>
+                <span className="text-gray-500 text-base font-normal">
+                  de {games.length} jogos
+                </span>
+              </h2>
+            </div>
+            <button
+              onClick={() => setSortBy(s => s === 'size' ? 'date' : 'size')}
+              className="flex items-center gap-2 text-sm text-gray-400 hover:text-white bg-hydra-card border border-hydra-border hover:border-hydra-accent/50 px-3 py-1.5 rounded-xl transition-all"
+            >
+              <ArrowDownUp size={14} />
+              {sortBy === 'size' ? 'Menor tamanho' : 'Mais recentes'}
+            </button>
           </div>
 
           <div
